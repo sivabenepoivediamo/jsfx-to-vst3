@@ -1,0 +1,25 @@
+name: Build Harmony VST3
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, macos-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install nasm -y
+          echo "C:\Program Files\NASM" | Out-File -Append $env:GITHUB_PATH
+      - if: runner.os == 'Linux'
+        run: >-
+          sudo apt-get update && sudo apt-get install -y libsndfile1-dev libfreetype-dev libfontconfig-dev
+          libgl-dev libx11-dev libxext-dev libxrandr-dev libxinerama-dev libxcursor-dev libxss-dev
+      - run: python build.py
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Harmony-${{ runner.os }}
+          path: dist/
