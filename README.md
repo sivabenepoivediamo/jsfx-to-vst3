@@ -1,25 +1,25 @@
-# Harmony.vst3
+# JSFX to VST3
 
-First save your script in this folder as `Harmony.jsfx`.
-
-## Build on GitHub (nothing to install)
-1. Create a repository and upload everything here, including the hidden `.github` folder
-   (GitHub Desktop keeps it; with web upload, check that `.github/workflows/build.yml` is there).
-2. Open the Actions tab and wait for "Build Harmony VST3" to finish.
-3. Download the artifact for your system.
-
-## Build on your own computer
-Needs Python 3, Git, CMake and a C++ compiler (Windows: Visual Studio 2022 and NASM; macOS: Xcode).
-Run `python build.py`. The result is in `dist/`.
-
-## Install
-Copy the whole `Harmony.vst3` folder to:
-- Windows: `C:\Program Files\Common Files\VST3\`
-- macOS: `~/Library/Audio/Plug-Ins/VST3/`, then run `xattr -dr com.apple.quarantine` on it (the build is not notarized)
-- Linux: `~/.vst3/`
+Every `.jsfx` file in this repository (any folder) is built into its own VST3, named after the file.
 
 ## Use
-It loads as an instrument that makes no sound. Route its MIDI output to a synth track.
+Push a `.jsfx` file, or run "Build VST3s" from the Actions tab. When the run finishes, the plugins are committed to:
+
+    dist/Windows/<name>.vst3
+    dist/macOS/<name>.vst3
+    dist/Linux/<name>.vst3
+
+Run `git pull` (or use Code > Download ZIP) to get them. Local build: `python build.py`, output in `dist/`.
+
+## Limits
+- Scripts must be self-contained: no `import` or `filename:` lines. Files need the `.jsfx` extension.
+- Scripts with audio inputs build as effects. Others build as instruments (route MIDI output to a synth track).
+- Each script adds several minutes to the build.
+- Removing or renaming a script leaves its old plugin in `dist/`; delete it by hand.
+
+## Install
+Copy the whole `.vst3` folder to `C:\Program Files\Common Files\VST3\` (Windows),
+`~/Library/Audio/Plug-Ins/VST3/` (macOS, then run `xattr -dr com.apple.quarantine` on it) or `~/.vst3/` (Linux).
 
 ## Licences
-Built from ysfx (Apache-2.0) and JUCE (AGPLv3 or commercial). Check these before distributing the plugin.
+Built from ysfx (Apache-2.0) and JUCE (AGPLv3 or commercial). Check these before distributing the plugins.

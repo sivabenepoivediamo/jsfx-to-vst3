@@ -1,0 +1,268 @@
+
+slider1:2<0,4> Master Volume
+slider2:0.5<0,1> Balance Bass/Horn
+slider3:0.5<0,0.95> Room Response
+slider4:1.0<0,2> Horn Slow Speed
+slider5:7.5<5,10> Horn Fast Speed
+slider6:0.8<0,1.6> Bass Slow Speed
+slider7:7.3<5,10> Bass Fast Speed
+slider8:5<0.1,10> Horn Ramp Time
+slider9:5<0.1,10> Bass Ramp Time
+slider10:0<0,1> Dry Mix
+slider11:0.5<0,1> Horn Mic Distance
+slider12:0.5<0,1> Bass Mic Distance
+slider13:15<0,30> Doppler Shift
+slider14:0.25<0,0.5> Horn Tremolo
+slider15:0.25<0,0.5> Bass Tremolo
+slider16:2500<0,20000> Phaser Center Frequency
+slider17:2000<0,20000> Phaser Amplitude
+slider21:0.15<0,0.3> Cabinet Size
+slider24:1<1,2,1> Slow / Fast
+slider25:800<0,1600> Crossover Frequency
+slider26:0.5<0,1> Stereo Spread
+
+
+import cookdsp.jsfx-inc
+
+@init
+
+MasterVolume = slider1;
+Balance = slider2;
+StereoSpread = slider26;
+
+
+Speed = slider24;
+HornRampTime = slider8 * 0.00009 * srate; 
+BassRampTime = slider9 * 0.00022 * srate;
+HornRamp.delay(srate*2);
+BassRamp.delay(srate*2);
+
+(Speed == 1) ? (HornLFOfreq = slider4);
+(Speed == 2) ? (HornLFOfreq = slider5);
+
+(Speed == 1) ? (BassLFOfreq = slider6);
+(Speed == 2) ? (BassLFOfreq = slider7);
+
+HornDoppler0.delay(srate);
+HornDoppler1.delay(srate);
+ReflectionsDepth = slider21;
+
+HornReflectionsAmount = slider20;
+HornReflections0.comb(0.0003,slider3);
+HornReflections1.comb(0.0005,slider3);
+HornReflections2.comb(0.0017,slider3);
+HornReflections3.comb(0.0012,slider3);
+HornReflections4.comb(0.0037,slider3);
+HornReflections5.comb(0.0046,slider3);
+HornReflections6.comb(0.0067,slider3);
+HornReflections7.comb(0.0058,slider3);
+HornReflections8.comb(0.0088,slider3);
+HornReflections9.comb(0.0098,slider3);
+HornReflections10.comb(0.013,slider3);
+HornReflections11.comb(0.010,slider3);
+
+Horn0.sine(HornLFOfreq/8,0.0);
+Horn1.sine(HornLFOfreq/8,0.2);
+HornTremolo0.sine(HornLFOfreq/2,0);
+HornTremolo1.sine(HornLFOfreq/2,0.2);
+HornPhaser0.apass(slider16,2000,0);
+HornPhaser1.apass(slider16,2000,0);
+
+HornHighPass.hip(slider25);
+HornLowPass0.moog(10000,0);
+HornLowPass1.moog(10000,0);
+
+BassDoppler0.delay(srate);
+BassDoppler1.delay(srate);
+BassReflections0.comb(0.018,0);
+BassReflections1.comb(0.015,0);
+
+Bass0.sine(BassLFOfreq,0.0);
+Bass1.sine(BassLFOfreq,0.2);
+
+BassLowPass.lop(slider25);
+BassPhase0.apass(1000,1000,0);
+BassPhase1.apass(1000,1000,0);
+
+@slider
+MasterVolume = slider1;
+Balance = slider2;
+StereoSpread = slider26;
+DryMix = slider10;
+HornMicDistance = slider11;
+BassMicDistance = slider12;
+
+Speed = slider24;
+HornRampTime = slider8 * 0.00009 * srate; 
+BassRampTime = slider9 * 0.00022 * srate;
+
+Dopplershift = slider13 / 100000 ;
+ReflectionsDepth = slider21;
+HornHighPass.hip_set_freq(slider25);
+
+HornPhaser0.apass_set_freq(slider16);
+HornPhaser1.apass_set_freq(slider16);
+
+HornReflections0.comb_set_feed(slider3);
+HornReflections1.comb_set_feed(slider3);
+HornReflections2.comb_set_feed(slider3);
+HornReflections3.comb_set_feed(slider3);
+HornReflections4.comb_set_feed(slider3);
+HornReflections5.comb_set_feed(slider3);
+HornReflections6.comb_set_feed(slider3);
+HornReflections7.comb_set_feed(slider3);
+HornReflections8.comb_set_feed(slider3);
+HornReflections9.comb_set_feed(slider3);
+HornReflections10.comb_set_feed(slider3);
+HornReflections11.comb_set_feed(slider3);
+
+BassLowPass.lop_set_freq(slider25);
+BassReflections0.comb_set_feed(slider3);
+BassReflections1.comb_set_feed(slider3);
+
+@block
+
+@sample
+
+(Speed == 1) ? (NewHornLFOfreq = slider4);
+(Speed == 2) ? (NewHornLFOfreq = slider5);
+
+HornLFOfreq = HornRamp.delay_read(HornRampTime);
+
+HornLFOfreq > NewHornLFOfreq ? 
+HornRamp.delay_write(HornLFOfreq-0.001);
+
+HornLFOfreq < NewHornLFOfreq ?
+HornRamp.delay_write(HornLFOfreq+0.001);
+
+Horn0.sine_set_freq(HornLFOfreq/8);
+Horn1.sine_set_freq(HornLFOfreq/8);
+HornTremolo0.sine_set_freq(HornLFOfreq/2);
+HornTremolo1.sine_set_freq(HornLFOfreq/2);
+
+(Speed == 1) ? (NewBassLFOfreq = slider6);
+(Speed == 2) ? (NewBassLFOfreq = slider7);
+
+BassLFOfreq = BassRamp.delay_read(BassRampTime);
+
+BassLFOfreq > NewBassLFOfreq ? 
+BassRamp.delay_write(BassLFOfreq-0.001);
+
+BassLFOfreq < NewBassLFOfreq ?
+BassRamp.delay_write(BassLFOfreq+0.001);
+
+Bass0.sine_set_freq(BassLFOfreq/4);
+Bass1.sine_set_freq(BassLFOfreq/4);
+
+HornPhaser0.apass_set_freq(slider16+slider17*Horn0.sine_do());
+HornPhaser1.apass_set_freq(slider16+slider17*Horn1.sine_do());
+HornLowPass0.moog_set_freq(10000*1/abs(HornTremolo0.sine_do()));
+HornLowPass1.moog_set_freq(10000*1/abs(HornTremolo1.sine_do()));
+
+HornPhasedSignal0 = HornPhaser0.apass_do(spl0);
+HornPhasedSignal1 = HornPhaser1.apass_do(spl1);
+
+BassPhase0.apass_set_freq(1000+900*Bass0.sine_do());
+BassPhase1.apass_set_freq(1000+900*Bass1.sine_do());
+
+BassPhasedSignal0 = BassPhase0.apass_do(spl0);
+BassPhasedSignal1 = BassPhase1.apass_do(spl1);
+
+Horn0 = HornLowPass0.moog_do(HornHighPass.hip_do(spl0+HornPhasedSignal0));
+Horn1 = HornLowPass1.moog_do(HornHighPass.hip_do(spl1+HornPhasedSignal1));
+
+Bass0 = BassLowPass.lop_do(spl0+BassPhasedSignal0);
+Bass1 = BassLowPass.lop_do(spl1+BassPhasedSignal1);
+
+HornIncrement0 = Dopplershift*srate*(Horn0.sine_do()+1);
+HornIncrement1 = Dopplershift*srate*(Horn1.sine_do()+1.4);
+
+BassIncrement0 = (1/10)*Dopplershift*srate*(Bass0.sine_do()+1);
+BassIncrement1 = (1/10)*Dopplershift*srate*(Bass1.sine_do()+1.4);
+
+HornDopplerSignal0 = HornDoppler0.delay_read2(0.001* srate+HornIncrement0);
+HornDopplerSignal1 = HornDoppler1.delay_read2(0.001* srate+HornIncrement1);
+BassDopplerSignal0 = BassDoppler0.delay_read2(0.001* srate+BassIncrement0);
+BassDopplerSignal1 = BassDoppler1.delay_read2(0.001* srate+BassIncrement1);
+
+HornDoppler0.delay_write(Horn0);
+HornDoppler1.delay_write(Horn1);
+BassDoppler0.delay_write(Bass0);
+BassDoppler1.delay_write(Bass1);
+
+HornReflectionsSignal0 = HornReflections0.comb_do(HornDopplerSignal0);
+HornReflectionsSignal1 = HornReflections1.comb_do(HornDopplerSignal1);
+HornReflectionsSignal2 = HornReflections2.comb_do(HornDopplerSignal0);
+HornReflectionsSignal3 = HornReflections3.comb_do(HornDopplerSignal1);
+HornReflectionsSignal4 = HornReflections4.comb_do(HornDopplerSignal0);
+HornReflectionsSignal5 = HornReflections5.comb_do(HornDopplerSignal1);
+HornReflectionsSignal6 = HornReflections6.comb_do(HornDopplerSignal0);
+HornReflectionsSignal7 = HornReflections7.comb_do(HornDopplerSignal1);
+HornReflectionsSignal8 = HornReflections8.comb_do(HornDopplerSignal0);
+HornReflectionsSignal9 = HornReflections9.comb_do(HornDopplerSignal1);
+HornReflectionsSignal10 = HornReflections10.comb_do(HornDopplerSignal0);
+HornReflectionsSignal11 = HornReflections11.comb_do(HornDopplerSignal1);
+
+BassReflectionsSignal0 = BassReflections0.comb_do(Bass0);
+BassReflectionsSignal1 = BassReflections1.comb_do(Bass1);
+
+HornReflections0.comb_set_delay(0.0003+ReflectionsDepth*0.0006*(Horn0.sine_do()+1));
+HornReflections1.comb_set_delay(0.0005+ReflectionsDepth*0.0006*(Horn1.sine_do()+1.4));
+HornReflections2.comb_set_delay(0.0017+ReflectionsDepth*0.0006*(Horn0.sine_do()+1));
+HornReflections3.comb_set_delay(0.0012+ReflectionsDepth*0.0006*(Horn1.sine_do()+1.4));
+HornReflections4.comb_set_delay(0.0037+ReflectionsDepth*0.0006*(Horn0.sine_do()+1));
+HornReflections5.comb_set_delay(0.0046+ReflectionsDepth*0.0006*(Horn1.sine_do()+1.4));
+HornReflections6.comb_set_delay(0.0067+ReflectionsDepth*0.0006*(Horn0.sine_do()+1));
+HornReflections7.comb_set_delay(0.0058+ReflectionsDepth*0.0006*(Horn1.sine_do()+1.4));
+HornReflections8.comb_set_delay(0.0088+ReflectionsDepth*0.0006*(Horn0.sine_do()+1));
+HornReflections9.comb_set_delay(0.0098+ReflectionsDepth*0.0006*(Horn1.sine_do()+1.4));
+HornReflections10.comb_set_delay(0.013+ReflectionsDepth*0.0006*(Horn0.sine_do()+1));
+HornReflections11.comb_set_delay(0.010+ReflectionsDepth*0.0006*(Horn1.sine_do()+1.4));
+
+BassReflections0.comb_set_delay(0.018+ReflectionsDepth*0.0006*(Bass0.sine_do()+1));
+BassReflections1.comb_set_delay(0.015+ReflectionsDepth*0.0006*(Bass1.sine_do()+1.4));
+
+
+LeftChannel = MasterVolume*
+     (
+        spl0*Drymix
+        +
+        HornDopplerSignal0*Balance*(1-HornMicDistance)*(1+slider14*Horn0.sine_do())
+        +
+        0.5*(
+        HornReflectionsSignal0 +
+        HornReflectionsSignal2 +
+        HornReflectionsSignal4 +
+        HornReflectionsSignal6 +
+        HornReflectionsSignal8 +
+        HornReflectionsSignal10
+        )*Balance*HornMicDistance
+        +
+        BassDopplerSignal0*(1-Balance)*(1-BassMicDistance)*(1+slider15*Bass0.sine_do())
+        +
+        0.5*BassReflectionsSignal0*(1-Balance)*BassMicDistance
+     );
+RightChannel = MasterVolume*
+        (
+        spl1*DryMix
+        +
+        HornDopplerSignal1*Balance*(1-HornMicDistance)*(1+slider14*Horn1.sine_do())
+        +
+        0.5*(
+        HornReflectionsSignal1 +
+        HornReflectionsSignal3 +
+        HornReflectionsSignal5 +
+        HornReflectionsSignal7 +
+        HornReflectionsSignal9 +
+        HornReflectionsSignal11
+        )*Balance*HornMicDistance
+        + 
+        BassDopplerSignal1*(1-Balance)*(1-BassMicDistance)*(1+slider15*Bass1.sine_do())
+        +
+        0.5*BassReflectionsSignal1*(1-Balance)*BassMicDistance
+        );
+Mono = LeftChannel + RightChannel;
+spl0 = LeftChannel*StereoSpread + 0.5*Mono*(1-StereoSpread);
+spl1 = RightChannel*StereoSpread + 0.5*Mono*(1-StereoSpread);
+
+
