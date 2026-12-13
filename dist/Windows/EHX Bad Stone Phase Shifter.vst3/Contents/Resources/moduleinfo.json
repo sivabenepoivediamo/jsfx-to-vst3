@@ -1,0 +1,58 @@
+{
+  "Name": "EHX Bad Stone Phase Shifter",
+  "Version": "0.0.47",
+  "Factory Info": {
+    "Vendor": "JSFX",
+    "URL": "",
+    "E-Mail": "",
+    "Flags": {
+      "Unicode": true,
+      "Classes Discardable": false,
+      "Component Non Discardable": false,
+    },
+  },
+  "Classes": [
+    {
+      "CID": "ABCDEF019182FAEB4446756D4A744C32",
+      "Category": "Audio Module Class",
+      "Name": "EHX Bad Stone Phase Shifter",
+      "Vendor": "JSFX",
+      "Version": "0.0.47",
+      "SDKVersion": "VST 3.7.12",
+      "Sub Categories": [
+        "Fx",
+      ],
+      "Class Flags": 0,
+      "Cardinality": 2147483647,
+      "Snapshots": [
+      ],
+    },
+    {
+      "CID": "ABCDEF011234ABCD4446756D4A744C32",
+      "Category": "Component Controller Class",
+      "Name": "EHX Bad Stone Phase Shifter",
+      "Vendor": "JSFX",
+      "Version": "0.0.47",
+      "SDKVersion": "VST 3.7.12",
+      "Sub Categories": [
+        "Fx",
+      ],
+      "Class Flags": 0,
+      "Cardinality": 2147483647,
+      "Snapshots": [
+      ],
+    },
+    {
+      "CID": "ABCDEF01C0DEF00D4446756D4A744C32",
+      "Category": "Plugin Compatibility Class",
+      "Name": "EHX Bad Stone Phase Shifter",
+      "Vendor": "JSFX",
+      "Version": "0.0.47",
+      "SDKVersion": "VST 3.7.12",
+      "Class Flags": 0,
+      "Cardinality": 2147483647,
+      "Snapshots": [
+      ],
+    },
+  ],
+}
