@@ -22,6 +22,69 @@ LOADER = '''static juce::File embeddedScriptFile()
 
 '''
 
+# Parameter panel: with auto-columns on (scripts without @gfx), up to 10 sliders stay in one column,
+# up to 24 use two, more use three. Everything is visible without scrolling in the usual case.
+PANEL_HEIGHT_OLD = """int YsfxParametersPanel::getRecommendedHeight(int heightAtLeast) const
+{
+    int height = 0;
+
+    for (auto &comp : paramComponents)
+        height += comp->getHeight();
+
+    return juce::jmax(height, heightAtLeast);
+}"""
+PANEL_HEIGHT_NEW = """void YsfxParametersPanel::setAutoColumns(bool enable)
+{
+    if (m_autoColumns != enable) {
+        m_autoColumns = enable;
+        resized();
+    }
+}
+
+int YsfxParametersPanel::getColumns() const
+{
+    const int n = paramComponents.size();
+    if (!m_autoColumns || n <= 10) return 1;
+    return n <= 24 ? 2 : 3;
+}
+
+int YsfxParametersPanel::getRecommendedHeight(int heightAtLeast) const
+{
+    const int n = paramComponents.size();
+    const int columns = getColumns();
+    const int rows = (n + columns - 1) / columns;
+    int height = 0;
+
+    for (int c = 0; c < columns; ++c) {
+        int columnHeight = 0;
+        for (int i = c * rows; i < juce::jmin(n, (c + 1) * rows); ++i)
+            columnHeight += paramComponents[i]->getHeight();
+        height = juce::jmax(height, columnHeight);
+    }
+
+    return juce::jmax(height, heightAtLeast);
+}"""
+PANEL_RESIZED_OLD = """void YsfxParametersPanel::resized()
+{
+    auto area = getLocalBounds();
+
+    for (auto *comp : paramComponents)
+        comp->setBounds(area.removeFromTop(comp->getHeight()));
+}"""
+PANEL_RESIZED_NEW = """void YsfxParametersPanel::resized()
+{
+    const int n = paramComponents.size();
+    const int columns = getColumns();
+    const int rows = (n + columns - 1) / columns;
+    const int columnWidth = getWidth() / columns;
+
+    for (int c = 0; c < columns; ++c) {
+        juce::Rectangle<int> area(c * columnWidth, 0, columnWidth, getHeight());
+        for (int i = c * rows; i < juce::jmin(n, (c + 1) * rows); ++i)
+            paramComponents[i]->setBounds(area.removeFromTop(paramComponents[i]->getHeight()));
+    }
+}"""
+
 def run(*cmd, cwd=None):
     subprocess.run([str(c) for c in cmd], cwd=cwd, check=True)
 
@@ -102,13 +165,39 @@ def patch(name, author, code, is_fx):
 
     # ---- hide the JSFX host toolbar so only the script's GUI shows ----
     sub(SRC / "plugin" / "editor.h", "int m_headerSize{45};", "int m_headerSize{0};")
+
+    # ---- scripts without @gfx: lay the sliders out in columns so none fall off the window ----
+    f = SRC / "plugin" / "components" / "parameters_panel.h"
+    sub(f, "    int getRecommendedHeight(int heightAtLeast = 125) const;",
+           "    int getRecommendedHeight(int heightAtLeast = 125) const;\n"
+           "    void setAutoColumns(bool enable);\n"
+           "    int getColumns() const;")
+    sub(f, "    juce::OwnedArray<YsfxParameterDisplayComponent> paramComponents;",
+           "    juce::OwnedArray<YsfxParameterDisplayComponent> paramComponents;\n"
+           "    bool m_autoColumns{false};")
+    f = SRC / "plugin" / "components" / "parameters_panel.cpp"
+    sub(f, PANEL_HEIGHT_OLD, PANEL_HEIGHT_NEW)
+    sub(f, PANEL_RESIZED_OLD, PANEL_RESIZED_NEW)
+
     f = SRC / "plugin" / "editor.cpp"
+    sub(f, "    int parameterHeight = m_miniParametersPanel->getRecommendedHeight(0);\n",
+           "    const bool hasGfxSection = fx && ysfx_has_section(fx, ysfx_section_gfx);\n"
+           "    m_miniParametersPanel->setAutoColumns(!hasGfxSection);\n"
+           "    m_parametersPanel->setAutoColumns(!hasGfxSection);\n"
+           "    int parameterHeight = m_miniParametersPanel->getRecommendedHeight(0);\n")
     sub(f, "int w = juce::jmax(defaultEditorWidth, (int)(gfxDim[0] * scaling_factor) + 2 * sideTrim);",
-           "int w = gfxDim[0] ? (int)gfxDim[0] : 700;")
+           "int w = gfxDim[0] ? (int)gfxDim[0]\n"
+           "                 : hasGfxSection ? 700 : juce::jmax(600, m_miniParametersPanel->getColumns() * 460);")
     sub(f, "int h = juce::jmax(defaultEditorHeight, (int)(gfxDim[1] * scaling_factor) + m_self->m_headerSize + 2 * bottomTrim);",
-           "int h = gfxDim[1] ? (int)gfxDim[1] : ysfx_has_section(fx, ysfx_section_gfx) ? 500 : defaultEditorHeight;\n"
+           "int h = gfxDim[1] ? (int)gfxDim[1]\n"
+           "                 : hasGfxSection ? 500 : (parameterHeight > 0 ? 0 : defaultEditorHeight);\n"
            "        if (w > 1200) { h = h * 1200 / w; w = 1200; }\n"
            "        juce::ignoreUnused(scaling_factor);")
+    sub(f, "m_self->setSize(w, h + parameterHeight);",
+           "m_self->setSize(w, hasGfxSection ? h + parameterHeight : juce::jmin(h + parameterHeight, 900));")
+    # the slider view was sized from the full parameter list even when showing the visible-only one
+    sub(f, "viewed->setSize(centerArea.getWidth(), m_parametersPanel->getRecommendedHeight(centerArea.getHeight()));",
+           "viewed->setSize(centerArea.getWidth(), static_cast<YsfxParametersPanel *>(viewed)->getRecommendedHeight(centerArea.getHeight()));")
 
 def build(script):
     name, author, code, is_fx = describe(script)
