@@ -3,8 +3,13 @@ on:
   push:
     paths: ['**.jsfx', '**.JSFX', 'build.py', '.github/workflows/build.yml']
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag for a versioned release (e.g. v1.0). Leave empty to update the rolling "latest" release.'
+        required: false
+        default: ''
 permissions:
-  contents: write
+  contents: read
 concurrency:
   group: vst3-${{ github.ref }}
   cancel-in-progress: true
@@ -40,35 +45,59 @@ jobs:
           name: ${{ matrix.label }}
           path: ${{ matrix.label }}.tar.gz
 
-  publish:
+  release:
     needs: build
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ github.ref_name }}
       - uses: actions/download-artifact@v7
         with:
           path: packages
           merge-multiple: true
-      - name: Put the plugins in dist/ and push
+      - name: Zip each platform and publish a release
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
         run: |
           shopt -s nullglob
+          mkdir -p release
+          names=""
           for package in packages/*.tar.gz; do
             os=$(basename "$package" .tar.gz)
-            mkdir -p "dist/$os" "unpacked/$os"
+            mkdir -p "unpacked/$os"
             tar -xzf "$package" -C "unpacked/$os"
-            for item in "unpacked/$os"/*; do
-              rm -rf "dist/$os/$(basename "$item")"
-              mv "$item" "dist/$os/"
+            # -y keeps symlinks (macOS bundles), and zip stores the executable bits
+            (cd "unpacked/$os" && zip -qry "$GITHUB_WORKSPACE/release/JSFX-VST3-$os.zip" .)
+            for bundle in "unpacked/$os"/*.vst3; do
+              names+="$(basename "$bundle" .vst3)"$'\n'
             done
           done
-          [ -d dist ] || exit 0
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f dist
-          git diff --cached --quiet && exit 0
-          git commit -m "Update dist [skip ci]"
-          git pull --rebase
-          git push
+          plugins=$(printf '%s' "$names" | sort -u | paste -sd, - | sed 's/,/, /g')
+          if ! ls release/*.zip >/dev/null 2>&1; then
+            echo "Nothing was built, so there is nothing to release."
+            exit 1
+          fi
+
+          if [ -n "$INPUT_TAG" ]; then
+            tag="$INPUT_TAG"
+            title="$INPUT_TAG"
+          else
+            tag="latest"
+            title="Latest build"
+            # rolling release: start clean so plugins you removed or renamed don't linger
+            gh release delete "$tag" --cleanup-tag --yes || true
+          fi
+
+          {
+            echo "Built from commit ${GITHUB_SHA::7}."
+            echo
+            echo "Plugins: ${plugins:-none}"
+            echo
+            echo "Download the zip for your OS and copy the .vst3 folders to your VST3 folder (see the README)."
+          } > notes.md
+
+          gh release create "$tag" release/*.zip --target "$GITHUB_SHA" --title "$title" --notes-file notes.md
