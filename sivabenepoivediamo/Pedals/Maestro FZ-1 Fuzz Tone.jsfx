@@ -16,7 +16,7 @@ out_pin:Out L
 out_pin:Out R
 
 @init
-// soft clip, exact at |x|>=3
+// soft clip at |x|>=3
 function tanhf(x) (
   x > 3 ? 1 : x < -3 ? -1 : x*(27 + x*x)/(27 + 9*x*x);
 );
